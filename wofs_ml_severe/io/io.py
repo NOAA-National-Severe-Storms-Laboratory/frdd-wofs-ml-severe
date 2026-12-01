@@ -119,7 +119,7 @@ class MLDataLoader:
     def __init__(self, target_column=None, lead_time='first_hour',  mode='training', 
                  return_full_dataframe = False, load_reduced_dataframe=True, 
                  load_baseline_dataframe=False, 
-                 data_path = '/work2/lucas.jones/ml_data/', 
+                 data_path = '/work2/lucas.jones/WoFS-ML-Severe/ml_data/', 
                  version = None, random_state=123, test_size = 0.3,
                  months = ['April', 'May', 'June'],
                  years = [2026], 
@@ -324,6 +324,8 @@ class MLDataLoader:
                 else:
                     file_path = join(self.data_path, f'wofs_ml_severe__{lead_time}__data_{self.version}.feather')
 
+                print(file_path)
+
                 '''
                 if self._load_baseline:
                     file_path = file_path.replace('__data', '__baseline_data')
@@ -504,7 +506,7 @@ class HailSizeLoader:
 
         if not loader_kws:
             self.loader_kws = {
-                'data_path' : '/work2/lucas.jones/ml_data/',
+                'data_path' : '/work2/lucas.jones/WoFS-ML-Severe/ml_data/',
                 'return_full_dataframe': False, 
                 # Random state is fixed, so the data is compatible 
                 # with the classification models.

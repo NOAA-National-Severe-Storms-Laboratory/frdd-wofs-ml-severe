@@ -49,11 +49,12 @@ def fix_data(X):
 
 # "NNRegressor", "RFRegressor", "XGBRegressor", "BaselineLR", 'StackedEnsemble', 
 names = ["NNClassifier", "XGBClassifier", "RFClassifier", "LogisticRegression"]     
-lead_times = ['second_hour']        #"first_hour",  , "third_hour", "fourth_hour"
-pred_times = ["third_hour", "fourth_hour"]        # lead_times  -almost always the same as lead times 
-MODIFIER = "AllModels"        # the model name or combination to list at the start of the output file
-VERSION = "eqhaz"          # if desired model to retrieve has multiple versions, set name convention here
-TASK = "classification"           # determines whether classification or regression evaluation is performed
+lead_times = ["first_hour", 'second_hour']        # , "third_hour", "fourth_hour"
+pred_times = lead_times        #  "fourth_hour", "third_hour"  -almost always the same as lead times 
+MODIFIER = "ExInfer"           # the model name or combination to list at the start of the output file
+MODEL_VERSION = "eqhazRM"      # if desired model to retrieve has multiple versions, set name convention here
+DATA_VERSION = "eqhazRM"
+TASK = "classification"        # determines whether classification or regression evaluation is performed
 
 # a list of available targets and their corresponding thresholds and data 
 # can be found in wofs_ml_severe.io.io.py
@@ -61,8 +62,8 @@ TASK = "classification"           # determines whether classification or regress
 # "mesh", , 'torn_warn'
 targets = ['severe_mesh', 'severe_wind', 'severe_torn', "any_severe", "any_sig_severe"]
 
-OUTPATH = '/work2/lucas.jones/evaluation_mlsevere/'
-DATA_PATH = '/work2/lucas.jones/ml_data/'
+OUTPATH = '/work2/lucas.jones/WoFS-ML-Severe/evaluation_mlsevere/'
+DATA_PATH = '/work2/lucas.jones/WoFS-ML-Severe/ml_data/'
 
 # the number of bootstrapping iterations for confidence intervals of the 
 # metrics(see 2021 paper, pg. 10 for caveat on bootstrapping)
@@ -82,8 +83,8 @@ for target in targets:
         pred_time = pred_times[i]
 
         # make the outfile name based on the target and version
-        if VERSION is not None:
-            outname = f"{MODIFIER}_{target}_{pred_time}_eval_{VERSION}.png"     # predLSR
+        if MODEL_VERSION is not None:
+            outname = f"{MODIFIER}_{target}_{pred_time}_eval_{MODEL_VERSION}3.png" 
         else:
             outname = f"{MODIFIER}_{target}_{pred_time}_eval.png"
 
@@ -110,7 +111,7 @@ for target in targets:
                         'time' : lead_time, 
                         'model_name' : name,
                         'ml_config' : ml_config,
-                        'file_log' : VERSION
+                        'file_log' : MODEL_VERSION
                     }
 
             model_in = load_ml_model(retro, **parameters)
@@ -139,12 +140,16 @@ for target in targets:
         # Load the data, with specific condition to use HailDataLoader in the case of 
         # predicting hail_size
         if target == "hail_size":
-            data_loader = HailSizeLoader(lead_time=pred_time, mode="testing")
+            data_loader = HailSizeLoader(lead_time=pred_time, 
+                                         mode="testing",
+                                         data_path = DATA_PATH,
+                                         version = DATA_VERSION)
         else:
             data_loader = MLDataLoader(target_column=eval_target, 
-                                        lead_time=pred_time,
-                                        mode = "testing",
-                                        data_path = DATA_PATH)
+                                       lead_time=pred_time,
+                                       mode = "testing",
+                                       data_path = DATA_PATH,
+                                       version = DATA_VERSION)
             
         X, y, metadata = data_loader.load()
 
@@ -169,8 +174,8 @@ for target in targets:
                                         X_baseline = X_bl, style = "classification")
             # create a figure title based on the many possible configurations
             hour = pred_time.split("_")[0]
-            if VERSION is not None:
-                fig_title = f"Evaluation of {hour} hour {eval_target} with {VERSION}"    
+            if MODEL_VERSION is not None:
+                fig_title = f"Evaluation of {hour} hour {eval_target} with {MODEL_VERSION}"    
             else:
                 fig_title = f"Evaluation of {hour} hour {eval_target}"       
 

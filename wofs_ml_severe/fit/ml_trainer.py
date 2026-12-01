@@ -111,7 +111,7 @@ class MLTrainer:
     IS_KERAS_MODEL = ['NNRegressor', 'NNClassifier']
     
     
-    def __init__(self, outpath='/work2/lucas.jones/ml_models/', 
+    def __init__(self, outpath='/work2/lucas.jones/WoFS-ML-Severe/ml_models/', 
                  calibrate=False, hyopt_tune=False, ensemble_calibration=False, 
                  scaler='standard',  overwrite=False, 
                  debug=False, file_log=None, scorer=None, hyperopt_optimizer=None,
@@ -128,9 +128,10 @@ class MLTrainer:
         self.file_log = file_log 
         self.hyperopt_optimizer = hyperopt_optimizer
         if loader_kws is None:
-            self.loader_kws = {'data_path' :  '/work2/lucas.jones/ml_data/', 'return_full_dataframe': False, 
-                               'random_state' : 123, 'months' : ['April', 'May', 'June'], 
-                               'years' : [2026],  'mode' : 'training'}
+            self.loader_kws = {'data_path' :  '/work2/lucas.jones/WoFS-ML-Severe/ml_data/', 
+                               'return_full_dataframe': False, 'random_state' : 123, 
+                               'months' : ['April', 'May', 'June'], 'years' : [2026],  
+                               'mode' : 'training'}
         else:
             self.loader_kws = loader_kws
                 
@@ -307,11 +308,12 @@ class MLTrainer:
         self.loader_kws['lead_time'] = time 
 
         if target == "hail_size":
-            loader = HailSizeLoader(lead_time = time, mode = self.loader_kws["mode"])
+            loader = HailSizeLoader(**self.loader_kws)
         else:
             loader = MLDataLoader(**self.loader_kws) 
         
         X, y, metadata = loader.load()
+        X.replace([np.inf, -np.inf], np.nan, inplace=True)
     
         if model_name == 'BaselineLR':
             # Reduced to 3 variables (hail, wind, UH). 
