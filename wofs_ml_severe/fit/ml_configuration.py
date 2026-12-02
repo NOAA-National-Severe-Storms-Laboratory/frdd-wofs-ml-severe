@@ -5,7 +5,7 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
 from sklearn.metrics import average_precision_score, mean_squared_error
-from sklearn.base import ClassifierMixin
+from sklearn.base import ClassifierMixin, RegressorMixin
 from typing import Dict, Iterable, Any
 import scipy.stats as stats
 
@@ -50,7 +50,11 @@ import numpy as np
 #MLPRegressor = None
 
 class MLPRegressor(KerasRegressor):
+    _estimator_type = "regressor"
 
+    def __sklearn_tags__(self):
+        return RegressorMixin.__sklearn_tags__(self)
+    
     def __init__(
         self,
         initial_hidden_layer_size=128,
@@ -138,7 +142,7 @@ class MLPRegressor(KerasRegressor):
     def _keras_build_fn(self, compile_kwargs: Dict[str, Any]):
         
         self.model = keras.Sequential()
-        inp = keras.layers.Input(shape=(self.n_features_in_))
+        inp = keras.layers.Input(shape=(self.n_features_in_,))
         self.model.add(inp)
 
         hidden_layer_sizes = self._hidden_layer_sizes(self.initial_hidden_layer_size, 
@@ -180,9 +184,12 @@ class MLPRegressor(KerasRegressor):
 
         return self.model
 
-class MLPClassifier(KerasClassifier, ClassifierMixin):
+class MLPClassifier(KerasClassifier):
     _estimator_type = "classifier"
 
+    def __sklearn_tags__(self):
+        return ClassifierMixin.__sklearn_tags__(self)
+    
     def __init__(
         self,
         initial_hidden_layer_size=128,
@@ -270,7 +277,7 @@ class MLPClassifier(KerasClassifier, ClassifierMixin):
     def _keras_build_fn(self, compile_kwargs: Dict[str, Any]):
         
         self.model = keras.Sequential()
-        inp = keras.layers.Input(shape=(self.n_features_in_))
+        inp = keras.layers.Input(shape=(self.n_features_in_,))
         self.model.add(inp)
 
         hidden_layer_sizes = self._hidden_layer_sizes(self.initial_hidden_layer_size, 
@@ -350,9 +357,9 @@ ml_config = {
         "model_params": {
             "seed": 123,
             "tree_method": "hist",
-            "device": "cuda:0",
+            "device": "cuda",
             "sampling_method": "gradient_based",      #, "uniform"
-            "n_jobs": 32,      # ensures CPU threads used in parallel with GPU are also limited
+            "n_jobs": 1,      # ensures CPU threads used in parallel with GPU are also limited
             "max_bin": 64
         },
         "search_space": {
@@ -374,9 +381,9 @@ ml_config = {
             "objective": "binary:logistic",
             "seed": 123,
             "tree_method": "hist",
-            "device": "cuda:0",
+            "device": "cuda",
             "sampling_method": "gradient_based",      #, "uniform"
-            "n_jobs": 32,     # ensures CPU threads used in parallel with GPU are limited
+            "n_jobs": 1,     # ensures CPU threads used in parallel with GPU are limited
             "max_bin": 64,
             "verbosity": 2
 

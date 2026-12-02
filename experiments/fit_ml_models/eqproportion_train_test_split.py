@@ -5,11 +5,10 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 import json
 
-def train_test_splitter(months=['April', 'May', 'June', 'July'],
-                        test_size=0.1, file_version=None, baseline=True):
-    
-    BASE_PATH = '/work2/lucas.jones/ml_data/'
-    OUT_PATH = BASE_PATH
+def train_test_splitter(data_path = '/work2/lucas.jones/WoFS-ML-Severe/ml_data/',
+                        file_name = 'wofs_ml_severe__first_hour__data_eqhazRM.feather',
+                        months=['April', 'May', 'June', 'July'],
+                        test_size=0.1, file_version=None):
 
 
     SEVERE_HAIL_THRESH = 1.0
@@ -21,7 +20,7 @@ def train_test_splitter(months=['April', 'May', 'June', 'July'],
     # =====================================================================
     # 1. AGGREGATE TARGETS TO THE DATE LEVEL
     # =====================================================================
-    temp_path = join(BASE_PATH, 'wofs_ml_severe__first_hour__data.feather')
+    temp_path = join(data_path, file_name)
     temp_df = pd.read_feather(temp_path)
     
     temp_df['Run Date'] = temp_df['Run Date'].apply(str)
@@ -89,15 +88,15 @@ def train_test_splitter(months=['April', 'May', 'June', 'July'],
     test_json = json.dumps(test_dates, indent=0)
 
     ver = file_version if file_version else ""
-    with open(join(BASE_PATH, f'wofs_ml_severe__training_dates{ver}.json'), "w") as file:
+    with open(join(data_path, f'wofs_ml_severe__training_dates{ver}.json'), "w") as file:
         file.write(train_json)
-    with open(join(BASE_PATH, f'wofs_ml_severe__testing_dates{ver}.json'), "w") as file:
+    with open(join(data_path, f'wofs_ml_severe__testing_dates{ver}.json'), "w") as file:
         file.write(test_json)
 
 # switch to determine if baseline splitting should be performed also
 baseline = False
-version = "eqhaz"
+version = "eqhazRM"      #change temp_path above!!!
 
-train_test_splitter(baseline = baseline, test_size = 0.1, file_version = version)
+train_test_splitter(test_size = 0.1, file_version = version)
 
 print("Date based train/test splitting completed!")

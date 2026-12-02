@@ -1,13 +1,4 @@
 
-try:
-    import tensorflow as tf
-    gpus = tf.config.list_physical_devices('GPU')
-    if gpus:
-        for gpu in gpus:
-            tf.config.experimental.set_memory_growth(gpu, True)
-except ImportError:
-    pass
-
 from os.path import join, exists
 import os
 import itertools
@@ -141,8 +132,19 @@ class MLTrainer:
         
     def train_model(self, model_name, target, lead_time, sample_weight=False):
         """Train the ML pipeline"""
+
         # The multiprocessing is neccesary to free up the GPU space
         # when training the XGBoost and NeuralNetwork models.
+        self.uses_gpu = self.is_keras_model(model_name) or ('XGB' in model_name)
+
+        os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+        if self.uses_gpu:
+            os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+            os.environ["TF_FORCE_GPU_ALLOW_GROWTH"] = "true"
+            os.environ["OMP_NUM_THREADS"] = "8"
+        else:
+            os.environ["CUDA_VISIBLE_DEVICES"] = ""
+            os.environ["OMP_NUM_THREADS"] = "1"
 
         # Use "spawn" to prevent OpenMP and CUDA from deadlocking memory
         ctx = mp.get_context("spawn")
@@ -152,7 +154,32 @@ class MLTrainer:
         fitting_process.start()
         fitting_process.join()
 
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
     def fitting(self, model_name, target, lead_time, sample_weight=False):
+        
+        self.is_keras = self.is_keras_model(model_name)
+        
+        '''
+        self.is_xgb = "XGB" in model_name
+        self.uses_gpu = self.is_keras or self.is_xgb
+
+        # restrict GPU usage to neural networks and XGBoost, otherwise force CPU.
+        if self.uses_gpu:
+
+            os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+
+            # Crucial: ml_configuration.py imports tensorflow at top-level even for XGBoost!
+            # Enabling memory_growth prevents TF from hogging all VRAM during XGBoost runs.
+            try:
+                import tensorflow as tf
+                for gpu in tf.config.list_physical_devices('GPU'):
+                    tf.config.experimental.set_memory_growth(gpu, True)
+            except ImportError:
+                pass
+        else:
+            # hide GPUs for random forest and logistic regression
+            os.environ["CUDA_VISIBLE_DEVICES"] = "-1"'''
 
         # local import ensures tensorflow only initilizes inside the child process
         # spawned. This ensures the GPU is available to the child process.
@@ -160,7 +187,6 @@ class MLTrainer:
         from .ml_configuration import MLConfiguration
 
         self.sample_weight = sample_weight
-        self.is_keras = self.is_keras_model(model_name)
         self.target_type = self.get_target_type(model_name)
         
         if self.target_type == 'regression' and self.calibrate:
@@ -344,10 +370,15 @@ class MLTrainer:
         """Initialize the kwargs for the calibration model.""" 
         calibration_cv_kwargs = None
         if self.calibrate:
+
+            # force n_jobs = 1 for keras models to prevent CalibratedClassifierCV and hyperopt 
+            # from spawning multiple processes that can deadlock GPU memory.
+            cal_n_jobs = 1 if self.uses_gpu else config['n_jobs']
+
             calibration_cv_kwargs = {'method' : 'isotonic', 
                                      'ensemble' : self.ensemble_calibration, 
                                      'cv' : cv, 
-                                     'n_jobs': config['n_jobs']}
+                                     'n_jobs': cal_n_jobs}
         return calibration_cv_kwargs
         
     def get_pipeline_kws(self):
@@ -379,16 +410,20 @@ class MLTrainer:
             scorer = backup_scorer
 
         hyperopt_kwargs = None
-        if self.hyopt_tune:       
+        if self.hyopt_tune:    
+
+            # force n_jobs = 1 for keras models to prevent CalibratedClassifierCV and hyperopt 
+            # from spawning multiple processes that can deadlock GPU memory.
+            hpo_n_jobs = 1 if self.uses_gpu else config['n_jobs']
+
             hyperopt_kwargs = {'search_space' : config['search_space'], 
-                   'optimizer' : optimizer, 
-                   'max_evals' : config['n_iter'], 
-                   'patience' : config['patience'], 
-                  'scorer' : scorer, 
-                  'n_jobs' : config['n_jobs'], 
-                  'cv' : cv, 
-                  'output_fname' : output_fname 
-                      }
+                               'optimizer' : optimizer, 
+                               'max_evals' : config['n_iter'], 
+                               'patience' : config['patience'], 
+                               'scorer' : scorer, 
+                               'n_jobs' : hpo_n_jobs, 
+                               'cv' : cv, 
+                               'output_fname' : output_fname}
             
         return hyperopt_kwargs
         

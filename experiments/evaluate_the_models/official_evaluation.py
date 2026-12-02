@@ -10,7 +10,7 @@
 
 import sys, os
  # -1 forces CPU usage otherwise GPU automatically used due to downstream tensorflow import
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"      
+os.environ["CUDA_VISIBLE_DEVICES"] = ""      
 
 sys.path.insert(0, '/home/lucas.jones/python_packages/WoF_post')
 sys.path.insert(0, '/home/lucas.jones/python_packages/ml_workflow')

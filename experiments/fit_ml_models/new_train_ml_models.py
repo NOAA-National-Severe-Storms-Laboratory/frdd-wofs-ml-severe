@@ -10,20 +10,26 @@
 #======================================================
 
 import os
-os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["CUDA_VISIBLE_DEVICES"] = "0"
-
 import sys
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+os.environ.setdefault("TF_FORCE_GPU_ALLOW_GROWTH", "true")
+
 sys.path.insert(0, '/home/lucas.jones/frdd-wofs-ml-severe')
 sys.path.insert(0, '/home/lucas.jones/python_packages/frdd-wofs-post')
 
-# local imports
-from wofs_ml_severe.fit.ml_trainer import MLTrainer
-
 # necessary to prevent multiprocessing from infinitely looping as it spawns
-if __name__ == "__main__":     
+if __name__ == "__main__":
+
+    # Set "" ONLY in the parent process BEFORE importing MLTrainer.
+    # This ensures that GPU VRAM is not held by the parent process unnecessarily.
+    # Spawned child processes skip this block and keep the "0" or "" set by train_model().
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
+    from wofs_ml_severe.fit.ml_trainer import MLTrainer   
 
     print("============= STARTING A NEW TRAINING PIPELINE ============='")
 
@@ -31,21 +37,21 @@ if __name__ == "__main__":
             #'sig_severe_wind', , 'severe_warn', 'torn_warn', "hail_size"
             #'hail', 'wind', 'mesh', 'tornado_probsevere']
 
-    lead_times = ['first_hour', 'second_hour', ]    #'third_hour', 'fourth_hour'
+    lead_times = ['first_hour', 'second_hour', 'third_hour', 'fourth_hour']    #
     
     # specify individual models. If None, the default models based on hazard type are used below
-    models = ["NNClassifier"]      #"XGBClassifier", "RFClassifier", "LogisticRegression", "XGBRegressor", "BaselineLR", "NNRegressor", , "RFRegressor"
-    VERSION = "eqhaz"          # the file_log or versioning information to add at the end of the model filename
-    OVERWRITE = False              # whether or not to overwrite the existing models of the same configuration
+    models = ["NNClassifier", "XGBClassifier", "RFClassifier", "LogisticRegression"]      # "XGBRegressor", "BaselineLR", "NNRegressor" , "RFRegressor"
+    VERSION = "final"          # the file_log or versioning information to add at the end of the model filename
+    OVERWRITE = True              # whether or not to overwrite the existing models of the same configuration
 
     custom_kws = {
-    'data_path' : '/work2/lucas.jones/ml_data/',
+    'data_path' : '/work2/lucas.jones/WoFS-ML-Severe/ml_data/',
     'return_full_dataframe': False, 
     'random_state' : 123, 
     'months' : ['April', 'May', 'June'],
     'years' : [2026],  
     'mode' : 'training', 
-    'version': VERSION}
+    'version': "eqhazRM"}
 
     # train the models
     for target in targets:
@@ -60,8 +66,9 @@ if __name__ == "__main__":
                 # default to performing calibration (if a regression model MLTrainer automatically 
                 # changes to false), hyperparameter tuning, no ensemble calibration (not all the 
                 # models have been trained yet)
-                trainer = MLTrainer(calibrate = False, hyopt_tune = True, ensemble_calibration = False,
+                trainer = MLTrainer(calibrate = True, hyopt_tune = True, ensemble_calibration = True,
                                     overwrite = OVERWRITE, debug = False, file_log = VERSION, 
+                                    outpath = "/work2/lucas.jones/WoFS-ML-Severe/ml_models/",
                                     loader_kws = custom_kws)
                 trainer.train_model(model, target, time)
 

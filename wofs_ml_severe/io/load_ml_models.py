@@ -30,7 +30,7 @@ def load_ml_model(retro=False, **parameters):
     """
     Load a saved ML model  
     """
-    path = parameters.get('model_path', '/work2/lucas.jones/ml_models/')
+    path = parameters.get('model_path', '/work2/lucas.jones/WoFS-ML-Severe/ml_models/')
     ml_config = parameters.get('ml_config', {})
     if path is None:
         path = '/work2/lucas.jones/ml_models/'
